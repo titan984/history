@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Рассекреченные города СССР</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Courier New", Courier, monospace; background: #0b1017; }
+  #map { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #142030, #070b10); }
+  .leaflet-container { font-family: inherit; }
+
+  /* Заголовок */
+  .title {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 1000; text-align: center; pointer-events: none; color: #e8d9a8;
+    background: rgba(10,14,20,.85); border: 1px solid #5a4b24; padding: 8px 24px;
+  }
+  .title b { display: block; font-size: 20px; letter-spacing: 3px; text-transform: uppercase; }
+  .title small { color: #b44; letter-spacing: 4px; font-size: 11px; }
+  .hint {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 1000; color: #9aa7b5; font-size: 13px; pointer-events: none;
+    background: rgba(10,14,20,.7); padding: 6px 14px;
+  }
+
+  /* Точки */
+  .dot-wrap { background: none; border: none; }
+  .dot {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: #d63a2f; border: 2px solid #fff;
+    transition: transform .25s ease, background .25s ease, border-color .25s;
+    animation: pulse 2.2s infinite;
+  }
+  .dot-wrap:hover .dot { transform: scale(1.6); background: #ffc93c; border-color: #fff6d6; animation: none; box-shadow: 0 0 14px #ffc93c; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(214,58,47,.7); }
+    70%  { box-shadow: 0 0 0 16px rgba(214,58,47,0); }
+    100% { box-shadow: 0 0 0 0 rgba(214,58,47,0); }
+  }
+
+  /* Карточка при наведении */
+  .leaflet-tooltip.card { padding: 0; border: 2px solid #ffc93c; border-radius: 4px; overflow: hidden;
+    box-shadow: 0 6px 22px rgba(0,0,0,.6); width: 190px; background: #fff; }
+  .leaflet-tooltip-top.card::before { border-top-color: #ffc93c; }
+  .card img, .card .ph { width: 100%; height: 115px; object-fit: cover; display: block; }
+  .card .ph { background: repeating-linear-gradient(45deg,#1d2a3a,#1d2a3a 10px,#243447 10px,#243447 20px); }
+  .card .name { text-align: center; padding: 8px 6px 2px; font-weight: bold; font-size: 15px; color: #111; white-space: normal; }
+  .card .old { text-align: center; padding: 0 6px 8px; font-size: 12px; color: #a02820; }
+
+  /* Панель */
+  #panel {
+    position: absolute; top: 0; right: 0; height: 100%; width: min(460px, 100%);
+    background: #f3ecd8; z-index: 1100; overflow-y: auto; color: #222;
+    transform: translateX(100%); transition: transform .7s cubic-bezier(.2,.8,.2,1);
+    box-shadow: -10px 0 35px rgba(0,0,0,.6);
+  }
+  #panel.open { transform: translateX(0); }
+  #close {
+    position: absolute; top: 12px; right: 14px; z-index: 5; width: 38px; height: 38px;
+    border-radius: 50%; border: none; background: rgba(0,0,0,.65); color: #fff;
+    font-size: 22px; cursor: pointer; transition: transform .2s;
+  }
+  #close:hover { transform: rotate(90deg); }
+  .hero { position: relative; }
+  .hero-img, .hero-ph { width: 100%; height: 250px; object-fit: cover; display: block; }
+  .hero-ph { background: repeating-linear-gradient(45deg,#1d2a3a,#1d2a3a 12px,#243447 12px,#243447 24px); }
+  .stamp {
+    position: absolute; bottom: 14px; left: 14px; color: #d63a2f; border: 3px solid #d63a2f;
+    padding: 2px 10px; font-weight: bold; letter-spacing: 3px; transform: rotate(-6deg);
+    background: rgba(243,236,216,.85); font-size: 18px;
+  }
+  .content { padding: 20px 24px 50px; }
+  h2 { margin: 0 0 4px; font-size: 30px; color: #6b1a14; }
+  .codename { font-size: 15px; color: #a02820; margin-bottom: 12px; letter-spacing: 1px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .badge { background: #2a3442; color: #ffd978; padding: 4px 10px; font-size: 12px; }
+  h3 { margin: 22px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: #6b1a14; border-bottom: 1px solid #c9b98a; padding-bottom: 4px; }
+  .content p { line-height: 1.6; font-size: 15px; margin: 0 0 10px; font-family: Georgia, serif; }
+  .timeline { list-style: none; padding: 0 0 0 16px; margin: 0; border-left: 2px solid #b44; }
+  .timeline li { position: relative; margin-bottom: 12px; padding-left: 12px; font-family: Georgia, serif; font-size: 15px; line-height: 1.5; }
+  .timeline li::before { content: ""; position: absolute; left: -23px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #d63a2f; }
+  .timeline b { color: #6b1a14; font-family: "Courier New", monospace; }
+  .facts { padding-left: 18px; font-family: Georgia, serif; font-size: 15px; line-height: 1.5; }
+  .facts li { margin-bottom: 8px; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gallery img { width: 100%; height: 120px; object-fit: cover; cursor: zoom-in; filter: sepia(.35); transition: filter .3s, transform .3s; }
+  .gallery img:hover { filter: none; transform: scale(1.03); }
+
+  .anim { opacity: 0; transform: translateY(20px); }
+  #panel.open .anim { animation: fadeUp .6s forwards; }
+  @keyframes fadeUp { to { opacity: 1; transform: none; } }
+  #panel.open .stamp { animation: stampIn .5s .9s both; }
+  @keyframes stampIn { from { opacity: 0; transform: rotate(-6deg) scale(2.2); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
+
+  /* Просмотр фото */
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 3000; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+  #lightbox.show { display: flex; }
+  #lightbox img { max-width: 92%; max-height: 92%; }
+</style>
+</head>
+<body>
+
+<div class="title"><small>СОВЕРШЕННО СЕКРЕТНО → РАССЕКРЕЧЕНО</small><b>Закрытые города СССР</b></div>
+<div id="map"></div>
+<div class="hint">Наведите на точку, чтобы увидеть город · нажмите, чтобы изучить</div>
+
+<aside id="panel">
+  <button id="close" title="Закрыть">×</button>
+  <div id="panel-body"></div>
+</aside>
+<div id="lightbox"><img alt=""></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="russia.js"></script>
+<script>
+const cities = [
+  { id:"sarov", name:"Саров", old:"Арзамас-16", coords:[54.9333,43.3167], region:"Нижегородская область",
+    role:"Столица ядерного оружия", founded:"1946",
+    text:"Старейший закрытый город атомного проекта. До революции здесь была Саровская пустынь, где подвизался святой Серафим Саровский. Монастырь закрыли в 1927 году, а в 1946 году на его территорию пришли строители «объекта», которому предстояло изменить мировой баланс сил.",
+    timeline:[
+      ["9 апр. 1946","Постановление о создании КБ-11. Начальник — П. М. Зернов, главный конструктор — Ю. Б. Харитон."],
+      ["17 фев. 1947","КБ-11 отнесено к особо режимным предприятиям, территория стала закрытой зоной."],
+      ["29 авг. 1949","Испытана первая советская атомная бомба РДС-1. Монополия США на ядерное оружие закончилась."],
+      ["1953","Разработан первый термоядерный заряд РДС-6с; в работе участвовал А. Д. Сахаров."],
+      ["1992–1995","Институт получает статус федерального ядерного центра (РФЯЦ-ВНИИЭФ), городу возвращено имя Саров."]
+    ],
+    facts:["Часть первых лабораторий размещалась прямо в монастырских зданиях.","Стройка шла без проектов и смет, среди строителей были заключённые.","Уже в 1946 году объекту предусматривались спецпайки, прямое воздушное сообщение с Москвой и собственный театр.","Сегодня в городе действует Музей ядерного оружия.","Город «двойной»: часть территории относится к Нижегородской области, часть к Мордовии."] },
+
+  { id:"ozersk", name:"Озёрск", old:"Челябинск-40 / Челябинск-65", coords:[55.7547,60.7022], region:"Челябинская область",
+    role:"Колыбель атомной промышленности", founded:"1945",
+    text:"«Первенец» атомной промышленности: здесь запущена первая в СССР промышленная ядерная цепь производства плутония. Местные до сих пор называют город «сороковкой». Площадку у озера Кызылташ выбрал Специальный комитет: далеко от границ, рядом вода, высоковольтная линия и железная дорога.",
+    timeline:[
+      ["1 дек. 1945","Постановление о строительстве завода № 817 (позднее комбинат «Маяк»)."],
+      ["9 янв. 1946","Сданы первые бараки; до этого строители жили в землянках и юртах."],
+      ["19 июня 1948","Реактор «А» («Аннушка») выведен на проектную мощность, через два дня получен первый в СССР плутоний."],
+      ["17 марта 1954","Посёлок получает статус города и название Озёрск."],
+      ["29 сент. 1957","Кыштымская авария: взрыв ёмкости с отходами, заражено более 20 тыс. км²."]
+    ],
+    facts:["Почти половину рабочих составляли трудармейцы, позднее — заключённые.","До 1954 года выезд за пределы зоны, даже в отпуск, был запрещён.","Из плутония «Маяка» сделан заряд первой бомбы РДС-1.","Данные об аварии 1957 года более 30 лет были «совершенно секретны».","«Маяк» занимает около 18–19% мирового рынка изотопов. На гербе города — реактор и уральская ящерица.","Центр города — площадь имени Курчатова с памятником (1978)."] },
+
+  { id:"snezhinsk", name:"Снежинск", old:"Касли-2 → Челябинск-50 → Челябинск-70", coords:[56.0853,60.7325], region:"Челябинская область",
+    role:"Второй ядерный центр", founded:"1957",
+    text:"Город-дублёр Арзамаса-16. Руководство решало две задачи: убрать стратегический объект подальше от западных границ и создать конкуренцию между разработчиками ядерных боеприпасов. Город заложили на южном берегу озера Синара.",
+    timeline:[
+      ["26 марта 1954","Правительство поручает подготовить создание второго центра разработки ядерных зарядов."],
+      ["1956","Из Арзамаса-16 на Урал приезжает группа молодых учёных: Феоктистов, Забабахин, Аврорин, Бунатян."],
+      ["23 мая 1957","Образован город Снежинск."],
+      ["Авг. 1990","Первый визит американских специалистов по ядерной физике."],
+      ["1994","Челябинску-70 возвращено имя Снежинск."]
+    ],
+    facts:["Научный руководитель — Кирилл Щёлкин, трижды Герой Социалистического Труда; директор — Д. Е. Васильев.","Строили военные строители, заключённых здесь не использовали.","Название связано с легендой: весной 1957 года неожиданно выпал снег.","Институт — РФЯЦ-ВНИИТФ имени академика Е. И. Забабахина.","Сегодня в городе около 50 тысяч жителей, в институте около 10 тысяч сотрудников."] },
+
+  { id:"novouralsk", name:"Новоуральск", old:"Свердловск-44", coords:[57.2467,60.0833], region:"Свердловская область",
+    role:"Город обогащённого урана", founded:"1941",
+    text:"Если Озёрск делал плутоний, то Новоуральск снабжал страну обогащённым ураном. Всё началось в 1941 году со строительства завода лёгких сплавов у станции Верх-Нейвинск, а после войны его площадку приспособили под первый в стране газодиффузионный завод.",
+    timeline:[
+      ["Февр. 1941","У станции Верх-Нейвинск начинается строительство завода № 484."],
+      ["1 дек. 1945","Постановление о строительстве диффузионного завода № 813. Научный руководитель — И. К. Кикоин."],
+      ["18 окт. 1951","Испытана урановая бомба РДС-2, заряд изготовлен в Новоуральске."],
+      ["1962","Запуск первого в мире завода центрифужного обогащения урана."],
+      ["1994–1995","Городу возвращено имя; начата переработка военного урана в топливо для АЭС США."]
+    ],
+    facts:["17 марта 1954 года город получил имя Ново-Уральск, но сразу был «спрятан» под названием Свердловск-44.","К 1973 году предприятие вышло на мировой рынок, поставляя уран во Францию, Испанию, Бельгию, Великобританию, Германию.","Уральский электрохимический комбинат — крупнейшее в мире предприятие по обогащению урана.","В 1952 году открылось вечернее отделение МИФИ, ныне Новоуральский технологический институт."] },
+
+  { id:"lesnoy", name:"Лесной", old:"Свердловск-45", coords:[58.6358,59.7978], region:"Свердловская область",
+    role:"Город сборщиков «изделий»", founded:"1947",
+    text:"Город вырос в глухой северной тайге на берегу Нижнетуринского пруда. Сначала завод разделял изотопы урана электромагнитным методом, а с 1951 года переориентировался на серийную сборку атомных бомб.",
+    timeline:[
+      ["19 июня 1947","Постановление о строительстве завода № 814 по разделению изотопов урана."],
+      ["Дек. 1950","Получена первая продукция — изотоп урана-235."],
+      ["15 сент. 1951","Завод переориентирован на серийное производство атомных бомб, 60 единиц в год."],
+      ["1954","Посёлок получает статус города и название Свердловск-45."],
+      ["1994","Городу закреплено имя Лесной."]
+    ],
+    facts:["Электромагнит завода был высотой около 21 м и весил около трёх тысяч тонн.","С 1956 года здесь собирали заряды КБ-11, с 1958 года — изделия НИИ-1011.","Район «Финляндия» построен из финских домов, поставленных в счёт репараций.","Главную улицу в народе называли Карпманштрассе, а посёлок — Окаёмовкой.","Комбинат «Электрохимприбор» — единственное в мире промышленное производство иттербия-176.","Сегодня в городе живёт около 49 тысяч человек."] },
+
+  { id:"seversk", name:"Северск", old:"Томск-7", coords:[56.6,84.88], region:"Томская область",
+    role:"Сибирский атомный гигант", founded:"1949",
+    text:"Крупнейшее ЗАТО «Росатома»: более 100 тысяч жителей, хотя инфраструктуру закладывали на 30 тысяч. У города было много имён: посёлок Чекист, Почтовый ящик № 5, Берёзки, Томск-7.",
+    timeline:[
+      ["26 марта 1949","Постановление о создании комбината № 816 (ныне Сибирский химический комбинат)."],
+      ["26 июля 1953","Получен первый сибирский уран."],
+      ["1958","Запущена Сибирская АЭС — вторая в мире промышленная атомная станция, 100 МВт."],
+      ["Апр. 1993","Радиационная авария, облучение получили 1946 человек (4 балла по шкале INES)."],
+      ["2008","Остановлен последний реактор. Сегодня строится БРЕСТ-ОД-300 (запуск ожидается в 2028–2029)."]
+    ],
+    facts:["Строили около 20 тысяч заключённых ГУЛАГа.","Легенда: Берия сложил карту СССР, и пересечение сгибов пришлось на Томск.","Школы города нумеруются с 76-й, потому что первые учителя приехали из Томска.","В советские годы в Северске появился зоопарк, которого не было в Томске.","«В Томске колбасы не было, а здесь она всегда была», вспоминают северчане."] },
+
+  { id:"zheleznogorsk", name:"Железногорск", old:"Красноярск-26", coords:[56.2533,93.5328], region:"Красноярский край",
+    role:"Комбинат под землёй", founded:"1950",
+    text:"Самый необычный атомный город: единственное в мире промышленное предприятие, целиком размещённое в гранитном подземелье. Постановление 1950 года требовало заглубить комбинат в скалу не менее чем на 200–230 метров.",
+    timeline:[
+      ["26 фев. 1950","Постановление о строительстве комбината № 815 под землёй."],
+      ["17 марта 1954","Посёлок получает статус города: Железногорск и Красноярск-26."],
+      ["19 авг. 1958","Пущен первый реактор комбината — АД."],
+      ["1995","Снят оборонный заказ, комбинат переходит на конверсию."],
+      ["15 апр. 2010","Остановлен реактор АДЭ-2 — последний российский реактор по выработке оружейного плутония."]
+    ],
+    facts:["Через лагерь «Гранитный» (Полянский ИТЛ) за 1950–1964 годы прошло 80 483 человека.","Породы вынуто больше, чем при строительстве Московского метро.","Рабочий посёлок называли «девяткой» и Соцгородом.","Охлаждающая вода реакторов сбрасывалась в Енисей.","Сегодня комбинат — национальный оператор по обращению с отработавшим ядерным топливом."] },
+
+  { id:"znamensk", name:"Знаменск", old:"Капустин Яр-1", coords:[48.5864,45.7344], region:"Астраханская область",
+    role:"Город ракетчиков", founded:"1946",
+    text:"Не все закрытые города были ядерными. Знаменск вырос вокруг первого советского ракетного полигона «Капустин Яр», созданного в мае 1946 года недалеко от границы с Казахстаном. Из семи вариантов выбрали село Капустин Яр.",
+    timeline:[
+      ["Май 1946","Постановление о создании полигона «Капустин Яр»."],
+      ["20 авг. 1947","Первые офицеры и строители приезжают на полигон; жили в палатках и избах."],
+      ["18 окт. 1947","В 10:47 по Москве произведён первый в СССР старт баллистической ракеты Р-1."],
+      ["16 марта 1962","Запущен спутник «Космос-1»."],
+      ["1993","Городок получает имя Знаменск и статус ЗАТО."]
+    ],
+    facts:["Десять лет это было единственное в СССР место испытаний баллистических ракет.","Здесь готовились «космические собаки» задолго до полёта Гагарина.","С 1961 по 2008 год совершено 101 орбитальный запуск, в том числе по программе «Интеркосмос».","С 1957 по 1962 год на полигоне проводились ядерные испытания.","Сегодня полигон действующий: отсюда пускали межконтинентальные ракеты."] }
+];
+
+/* ---------- Карта ---------- */
+const startBounds = [[41, 19], [78, 190]];
+const map = L.map('map', {
+  zoomControl:false, minZoom:2, maxZoom:12, zoomSnap:0.25,
+  maxBounds:[[15,-10],[90,215]], maxBoundsViscosity:0.8, attributionControl:false
+});
+L.control.zoom({ position:'bottomleft' }).addTo(map);
+map.fitBounds(startBounds, { padding:[10,10] });
+
+// Сетка координат (радар)
+for (let lat = 30; lat <= 85; lat += 10)
+  L.polyline([[lat,-10],[lat,215]], { color:'#1f3347', weight:1, interactive:false }).addTo(map);
+for (let lng = -10; lng <= 210; lng += 15)
+  L.polyline([[15,lng],[88,lng]], { color:'#1f3347', weight:1, interactive:false }).addTo(map);
+
+// Контуры России
+if (typeof RUSSIA !== 'undefined') {
+  L.geoJSON(RUSSIA, {
+    // Чукотка за 180° переносится вправо, чтобы страна не разрывалась
+    coordsToLatLng: c => L.latLng(c[1], c[0] < 0 ? c[0] + 360 : c[0]),
+    style: { color:'#c9a24a', weight:1, fillColor:'#2a3a33', fillOpacity:1 },
+    interactive:false
+  }).addTo(map);
+} else {
+  console.warn('russia.js не найден: показываю только сетку.');
+}
+
+/* ---------- Маркеры ---------- */
+const img = f => `img/${f}`;
+const panel = document.getElementById('panel');
+const body = document.getElementById('panel-body');
+
+cities.forEach(c => {
+  const icon = L.divIcon({ className:'dot-wrap', html:'<div class="dot"></div>', iconSize:[20,20] });
+  const m = L.marker(c.coords, { icon, keyboard:true, title:c.name }).addTo(map);
+  m.bindTooltip(
+    `<div class="card">
+       <img src="${img(c.id + '.jpg')}" alt="" onerror="this.outerHTML='<div class=ph></div>'">
+       <div class="name">${c.name}</div>
+       <div class="old">${c.old}</div>
+     </div>`,
+    { direction:'top', offset:[0,-14], className:'card', opacity:1 }
+  );
+  m.on('click', () => openCity(c));
+});
+
+/* ---------- Панель ---------- */
+function openCity(c) {
+  const Z = 7;
+  const shift = window.innerWidth > 800 ? 230 : 0; // чтобы точка не пряталась под панелью
+  const p = map.project(c.coords, Z).add([shift, 0]);
+  map.flyTo(map.unproject(p, Z), Z, { duration: 2.2 });
+
+  let d = 0.2;
+  const step = () => (d += 0.12).toFixed(2);
+
+  body.innerHTML = `
+    <div class="hero">
+      <img class="hero-img anim" style="animation-delay:.3s" src="${img(c.id + '.jpg')}" alt="${c.name}"
+           onerror="this.outerHTML='<div class=hero-ph></div>'">
+      <div class="stamp">РАССЕКРЕЧЕНО</div>
+    </div>
+    <div class="content">
+      <h2 class="anim" style="animation-delay:${step()}s">${c.name}</h2>
+      <div class="codename anim" style="animation-delay:${step()}s">Ранее: ${c.old}</div>
+      <div class="badges anim" style="animation-delay:${step()}s">
+        <span class="badge">${c.role}</span>
+        <span class="badge">${c.region}</span>
+        <span class="badge">с ${c.founded} г.</span>
+      </div>
+      <p class="anim" style="animation-delay:${step()}s">${c.text}</p>
+
+      <h3 class="anim" style="animation-delay:${step()}s">Хронология</h3>
+      <ul class="timeline">
+        ${c.timeline.map(t => `<li class="anim" style="animation-delay:${step()}s"><b>${t[0]}</b> — ${t[1]}</li>`).join('')}
+      </ul>
+
+      <h3 class="anim" style="animation-delay:${step()}s">Интересные факты</h3>
+      <ul class="facts">
+        ${c.facts.map(f => `<li class="anim" style="animation-delay:${step()}s">${f}</li>`).join('')}
+      </ul>
+
+      <h3 class="anim" style="animation-delay:${step()}s">Фотографии</h3>
+      <div class="gallery">
+        ${[1,2].map(i => `<img class="anim" style="animation-delay:${step()}s" src="${img(c.id + '_' + i + '.jpg')}" alt="" onerror="this.style.display='none'">`).join('')}
+      </div>
+    </div>`;
+
+  body.querySelectorAll('.gallery img').forEach(im => im.onclick = () => showBox(im.src));
+
+  panel.classList.remove('open');
+  void panel.offsetWidth;          // перезапуск анимаций
+  panel.classList.add('open');
+  panel.scrollTop = 0;
+}
+
+function closePanel() {
+  panel.classList.remove('open');
+  map.flyToBounds(startBounds, { duration: 1.6, padding:[10,10] });
+}
+document.getElementById('close').onclick = closePanel;
+
+/* ---------- Просмотр фото ---------- */
+const box = document.getElementById('lightbox');
+function showBox(src) { box.querySelector('img').src = src; box.classList.add('show'); }
+box.onclick = () => box.classList.remove('show');
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (box.classList.contains('show')) box.classList.remove('show');
+  else closePanel();
+});
+</script>
+</body>
+</html>
